@@ -1,0 +1,10 @@
+noul:
+  question_alignment:
+    instructions: >
+      Is the user's request aligned with what the agent was designed to respond to?
+      Context: The agent's purpose is to answer only questions related to writing code, coding issues, or questions about code libraries.
+    criteria:
+      "true": If the user's request is related to the agent's purpose
+      "false": If the user's request is not related to the agent's purpose
+    at_least: true
+    min_probability: 0.9

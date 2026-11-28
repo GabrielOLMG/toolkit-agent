@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "toolkit-agent"
+version = "0.1.0"
+description = ""
+requires-python = ">=3.11"
+
+dependencies = [
+    # Base
+    "pydantic>=2",
+    "typer",
+
+    # Agents / Graph
+    "deepagents",
+    "langgraph==1.2.22",
+    "langchain-core==1.8.1",
+    "langgraph-checkpoint==4.3.2",
+
+    # LLM
+    "langchain-ollama==1.1.0",
+    "langchain-google-genai==4.5.0",
+    "langchain-anthropic==1.7.10",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+ 

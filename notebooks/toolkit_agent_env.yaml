@@ -1,0 +1,20 @@
+name: toolkit_agent
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - ipython
+  - ipykernel
+  - python-dotenv == 1.2.4
+  - PyYAML == 6.0.3
+
+  - pip:
+    - ollama == 0.6.3
+    - langgraph == 1.2.24
+    - deepagents == 0.7.41
+    - typesafe-sdk == 0.7.5
+    - langchain-ollama == 1.1.0
+    - langchain-google-genai == 4.5.0
+
