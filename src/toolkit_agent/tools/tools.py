@@ -30,5 +30,5 @@ def cannot_fulfill_tool(reason_type: str, detail: str) -> str:
 
 
 
-tools = [cannot_fulfill_tool]
+tools = {"cannot_fulfill_tool": cannot_fulfill_tool}
 
