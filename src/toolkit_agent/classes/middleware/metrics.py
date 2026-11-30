@@ -1,18 +1,26 @@
+
 import time
-from pydantic import BaseModel
+
 from datetime import datetime, timezone
+from typing import Any
 from collections.abc import Callable, Awaitable
 
+from pydantic import BaseModel, Field
 
 from langchain.agents.middleware import (
     AgentMiddleware,
     ModelRequest,
     ModelResponse,
+    ToolCallRequest,
 )
-from langchain_core.messages import AIMessage
+
+from langchain_core.messages import AIMessage, ToolMessage
+from langgraph.types import Command
 
 
-
+# ============================
+# Metrics Models
+# ============================
 
 class ModelCallMetric(BaseModel):
     model: str | None = None
@@ -28,11 +36,9 @@ class ModelCallMetric(BaseModel):
     error: str | None = None
 
     def to_markdown(self) -> str:
-        status = "Failed" if self.error else "Success"
-
-        lines = [
+        return "\n".join([
             "# Model Call Metrics",
-            f"- Status: {status}",
+            f"- Status: {'Failed' if self.error else 'Success'}",
             f"- Model: {self.model or 'Unknown'}",
             f"- Provider: {self.model_provider or 'Unknown'}",
             f"- Input Tokens: {self.input_tokens if self.input_tokens is not None else 'N/A'}",
@@ -40,21 +46,60 @@ class ModelCallMetric(BaseModel):
             f"- Duration: {self.duration_seconds:.3f}s",
             f"- Started At: {self.started_at.isoformat()}",
             f"- Finished At: {self.finished_at.isoformat()}",
-        ]
+            *([f"- Error: {self.error}"] if self.error else []),
+        ])
 
-        if self.error:
-            lines.append(f"- Error: {self.error}")
 
-        return "\n".join(lines)
+class ToolCallMetric(BaseModel):
+    tool_name: str
+
+    duration_seconds: float
+    started_at: datetime
+    finished_at: datetime
+
+    error: str | None = None
+
+    def to_markdown(self) -> str:
+        return "\n".join([
+            "# Tool Call Metrics",
+            f"- Status: {'Failed' if self.error else 'Success'}",
+            f"- Tool: {self.tool_name}",
+            f"- Duration: {self.duration_seconds:.3f}s",
+            f"- Started At: {self.started_at.isoformat()}",
+            f"- Finished At: {self.finished_at.isoformat()}",
+            *([f"- Error: {self.error}"] if self.error else []),
+        ])
+
+
+class AgenticMetric(BaseModel):
+    model_calls: list[ModelCallMetric] = Field(default_factory=list)
+    tool_calls: list[ToolCallMetric] = Field(default_factory=list)
+
+    @property
+    def total_input_tokens(self) -> int:
+        return sum(m.input_tokens or 0 for m in self.model_calls)
+
+    @property
+    def total_output_tokens(self) -> int:
+        return sum(m.output_tokens or 0 for m in self.model_calls)
+
+
+# ============================
+# Metrics Middleware
+# ============================
 
 class MetricsMiddleware(AgentMiddleware):
 
     def __init__(self, verbose: bool = False) -> None:
         super().__init__()
         self.verbose = verbose
-        self.metrics: list[ModelCallMetric] = []
+        self.metrics = AgenticMetric()
 
-    def _get_metrics(
+    # ============================
+    # Model Metrics
+    # ============================
+
+    def _get_model_metrics(
         self,
         request: ModelRequest,
         model_result: ModelResponse | None,
@@ -76,15 +121,8 @@ class MetricsMiddleware(AgentMiddleware):
                 None,
             )
 
-        usage = (
-            msg.usage_metadata or {}
-            if msg is not None else {}
-        )
-
-        metadata = (
-            msg.response_metadata or {}
-            if msg is not None else {}
-        )
+        usage = msg.usage_metadata or {} if msg is not None else {}
+        metadata = msg.response_metadata or {} if msg is not None else {}
 
         model = (
             metadata.get("model_name")
@@ -136,7 +174,7 @@ class MetricsMiddleware(AgentMiddleware):
             ended_at = datetime.now(timezone.utc)
             elapsed = time.perf_counter() - start_perf
 
-            metric = self._get_metrics(
+            metric = self._get_model_metrics(
                 request=request,
                 model_result=model_result,
                 duration_seconds=elapsed,
@@ -145,13 +183,67 @@ class MetricsMiddleware(AgentMiddleware):
                 error=error,
             )
 
-            self.metrics.append(metric)
+            self.metrics.model_calls.append(metric)
 
             if self.verbose:
                 print(metric.to_markdown())
 
-    def get_metrics(self) -> list[ModelCallMetric]:
-        return self.metrics.copy()
+    # ============================
+    # Tool Metrics
+    # ============================
+
+    async def awrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[
+            [ToolCallRequest],
+            Awaitable[ToolMessage | Command[Any]],
+        ],
+    ) -> ToolMessage | Command[Any]:
+
+        started_at = datetime.now(timezone.utc)
+        start_perf = time.perf_counter()
+        error = None
+
+        try:
+            response = await handler(request)
+
+            if (
+                isinstance(response, ToolMessage)
+                and response.status == "error"
+            ):
+                error = str(response.content)
+
+            return response
+
+        except Exception as err:
+            error = str(err)
+            raise
+
+        finally:
+            ended_at = datetime.now(timezone.utc)
+            elapsed = time.perf_counter() - start_perf
+
+            metric = ToolCallMetric(
+                tool_name=request.tool_call["name"],
+                duration_seconds=elapsed,
+                started_at=started_at,
+                finished_at=ended_at,
+                error=error,
+            )
+
+            self.metrics.tool_calls.append(metric)
+
+            if self.verbose:
+                print(metric.to_markdown())
+
+    # ============================
+    # Metrics Management
+    # ============================
+
+    def get_metrics(self) -> AgenticMetric:
+        return self.metrics.model_copy(deep=True)
 
     def clear_metrics(self) -> None:
-        self.metrics.clear()
+        self.metrics.model_calls.clear()
+        self.metrics.tool_calls.clear()
