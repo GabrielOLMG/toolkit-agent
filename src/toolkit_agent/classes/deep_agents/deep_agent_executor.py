@@ -134,7 +134,6 @@ class DeepAgentExecutor:
                         async for snapshot in
                         self.deep_agent.aget_state_history(config)
                     ]
-
             status = AgentStatus.FINISHED
 
         except Exception as err:
@@ -175,6 +174,10 @@ class DeepAgentExecutor:
     ) -> AgentExecutionResult:
 
         history: list[BaseMessage] = []
+        structured_response = None
+
+        if isinstance(output, Mapping):
+            structured_response = output.get("structured_response")
 
         # Extract messages from state
         if isinstance(state, Mapping):
@@ -221,6 +224,7 @@ class DeepAgentExecutor:
             started_at=started_at,
             finished_at=finished_at,
             duration_seconds=duration_seconds,
+            structured_response=structured_response
         )
 
     # ============================

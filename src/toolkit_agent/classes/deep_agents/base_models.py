@@ -49,6 +49,7 @@ class AgentExecutionResult(BaseModel):
     output: Any = None
     state: Any = None
     error: AgentError | None = None
+    structured_response: Any | None = None
 
     # Conversação (se existir campo "messages")
     last_value: MessageContent | None = None
