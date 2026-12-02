@@ -170,7 +170,7 @@ def render_agent_chat(
     with st.chat_message("assistant"):
         try:
             with st.spinner(loading_text):
-                result = request_fn(prompt, st.session_state[session_key])
+                result = request_fn(prompt=prompt, session_id=st.session_state[session_key])
 
             message = {
                 "id": uuid4().hex,
