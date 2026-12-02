@@ -87,6 +87,7 @@ def _render_assistant(chat_id: str, message: dict) -> None:
 
 def _clear_chat(chat_id: str) -> None:
     st.session_state[_key(chat_id, "messages")] = []
+    st.session_state[_key(chat_id, "session_id")] = uuid4().hex
     thinking_prefix = _key(chat_id, "thinking:")
     for key in list(st.session_state.keys()):
         if key.startswith(thinking_prefix):
@@ -97,7 +98,7 @@ def render_agent_chat(
     *,
     agent_id: str,
     title: str,
-    request_fn: Callable[[str], dict],
+    request_fn: Callable[[str, str], dict],
     instance_id: str | None = None,
     description: str = "Ask questions about your indexed libraries and documentation.",
     input_placeholder: str = "Ask the agent a question...",
@@ -105,7 +106,7 @@ def render_agent_chat(
 ) -> None:
     """Render one chat UI.
 
-    The API helper receives only the prompt and returns the result JSON as a dict.
+    The API helper receives (prompt, session_id) and returns the result JSON as a dict.
 
     agent_id identifies the agent; instance_id identifies a particular chat UI.
     Supply a distinct instance_id when displaying multiple UIs for one agent.
@@ -115,6 +116,9 @@ def render_agent_chat(
     messages_key = _key(chat_id, "messages")
     if messages_key not in st.session_state:
         st.session_state[messages_key] = []
+    session_key = _key(chat_id, "session_id")
+    if session_key not in st.session_state:
+        st.session_state[session_key] = uuid4().hex
 
     st.markdown(
         """
@@ -166,7 +170,7 @@ def render_agent_chat(
     with st.chat_message("assistant"):
         try:
             with st.spinner(loading_text):
-                result = request_fn(prompt)
+                result = request_fn(prompt, st.session_state[session_key])
 
             message = {
                 "id": uuid4().hex,
