@@ -11,8 +11,8 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot
 
-from .enums import AgentStatus
-from .base_models import AgentError, AgentExecutionResult
+from ..agent_contract.enums import AgentStatus
+from ..agent_contract.base_models import AgentError, AgentExecutionResult
 
 class DeepAgentExecutor:
     RECURSION_LIMIT: int = 200

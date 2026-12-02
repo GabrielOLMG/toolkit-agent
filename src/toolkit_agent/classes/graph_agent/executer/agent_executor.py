@@ -14,8 +14,8 @@ from langgraph.types import StateSnapshot
 from langgraph.store.base import BaseStore
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from .enums import AgentStatus
-from .base_models import AgentError, AgentExecutionResult
+from ...agent_contract.enums import AgentStatus
+from ...agent_contract.base_models import AgentError, AgentExecutionResult
 
 
 class AgentGraphExecutor:
