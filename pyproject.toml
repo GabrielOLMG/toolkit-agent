@@ -13,6 +13,9 @@ dependencies = [
     "pydantic>=2",
     "typer",
 
+    # App
+    "streamlit>=1.49,<1.50",
+
     # Agents / Graph
     "deepagents",
     "langgraph==1.2.22",
