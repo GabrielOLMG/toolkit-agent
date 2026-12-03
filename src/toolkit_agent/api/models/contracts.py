@@ -48,6 +48,12 @@ class AgentResponse(BaseModel, Generic[T]):
                     "The Agent must leave this field BLANK."
     )
 
+    session_id: Optional[str] = Field(
+        default=None,
+        description="Echoes the session_id from the originating AgentRequest"
+                    "Groups related requests across a multi-turn conversation or multi-hop chain. "
+    )
+
     missing: Optional[list[str]] = Field(
         default=None,
         description="Present only when status='needs_info'. List of missing pieces of information "
