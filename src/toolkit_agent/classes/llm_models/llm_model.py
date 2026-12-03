@@ -113,8 +113,8 @@ class LLMModel:
             "api_key": api_key,
         }
 
-        if self.temperature is not None:
-            kwargs["temperature"] = self.temperature
+        # if self.temperature is not None:
+        #     kwargs["temperature"] = self.temperature
 
         return ChatOpenAI(**kwargs)
 
