@@ -15,9 +15,11 @@ class BaseNode(ABC, Generic[StateT]):
         self,
         name: str,
         debug: bool = False,
+        next_node_default: str = END,
     ) -> None:
         self.name = name
         self.debug = debug
+        self.next_node_default = next_node_default
 
     async def run(self, state: StateT) -> Command[str]:
 
@@ -55,7 +57,7 @@ class BaseNode(ABC, Generic[StateT]):
         state: StateT,
         result: Any,
     ) -> str:
-        return END
+        return self.next_node_default
 
     def _format_message(
         self,
