@@ -29,6 +29,10 @@ class ModelCallMetric(BaseModel):
     input_tokens: int | None = None
     output_tokens: int | None = None
 
+    # Prompt caching
+    cache_read_tokens: int | None = None
+    cache_creation_tokens: int | None = None
+
     duration_seconds: float
     started_at: datetime
     finished_at: datetime
@@ -36,13 +40,18 @@ class ModelCallMetric(BaseModel):
     error: str | None = None
 
     def to_markdown(self) -> str:
+        def fmt(value):
+            return value if value is not None else "N/A"
+
         return "\n".join([
             "# Model Call Metrics",
             f"- Status: {'Failed' if self.error else 'Success'}",
             f"- Model: {self.model or 'Unknown'}",
             f"- Provider: {self.model_provider or 'Unknown'}",
-            f"- Input Tokens: {self.input_tokens if self.input_tokens is not None else 'N/A'}",
-            f"- Output Tokens: {self.output_tokens if self.output_tokens is not None else 'N/A'}",
+            f"- Input Tokens: {fmt(self.input_tokens)}",
+            f"- Output Tokens: {fmt(self.output_tokens)}",
+            f"- Cache Read Tokens: {fmt(self.cache_read_tokens)}",
+            f"- Cache Creation Tokens: {fmt(self.cache_creation_tokens)}",
             f"- Duration: {self.duration_seconds:.3f}s",
             f"- Started At: {self.started_at.isoformat()}",
             f"- Finished At: {self.finished_at.isoformat()}",
@@ -82,6 +91,14 @@ class AgenticMetric(BaseModel):
     @property
     def total_output_tokens(self) -> int:
         return sum(m.output_tokens or 0 for m in self.model_calls)
+
+    @property
+    def total_cache_read_tokens(self) -> int:
+        return sum(m.cache_read_tokens or 0 for m in self.model_calls)
+
+    @property
+    def total_cache_creation_tokens(self) -> int:
+        return sum(m.cache_creation_tokens or 0 for m in self.model_calls)
 
 
 # ============================
@@ -124,6 +141,12 @@ class MetricsMiddleware(AgentMiddleware):
         usage = msg.usage_metadata or {} if msg is not None else {}
         metadata = msg.response_metadata or {} if msg is not None else {}
 
+        # Cache information
+        input_details = usage.get("input_token_details") or {}
+
+        cache_read = input_details.get("cache_read")
+        cache_creation = input_details.get("cache_creation")
+
         model = (
             metadata.get("model_name")
             or metadata.get("model")
@@ -141,6 +164,8 @@ class MetricsMiddleware(AgentMiddleware):
             model_provider=provider,
             input_tokens=usage.get("input_tokens"),
             output_tokens=usage.get("output_tokens"),
+            cache_read_tokens=cache_read,
+            cache_creation_tokens=cache_creation,
             duration_seconds=duration_seconds,
             started_at=started_at,
             finished_at=ended_at,
